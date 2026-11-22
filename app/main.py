@@ -5,7 +5,6 @@ from fastapi.staticfiles import StaticFiles
 from app.api.assistant import router as assistant_router
 from app.api.planner import router as planner_router
 from app.api.tasks import router as tasks_router
-from app.config.database import Base, engine
 from app.config.logging_config import configure_logging
 from app.config.settings import settings
 from app.models.task_db import TaskDB
@@ -35,8 +34,6 @@ from app.api.assistant_chat import (
 from app.web.routes import router as web_router
 configure_logging()
 
-# TaskDB debe estar importado antes de create_all
-Base.metadata.create_all(bind=engine)
 
 logger = logging.getLogger(__name__)
 
