@@ -1,5 +1,6 @@
 """Registro centralizado de modelos SQLAlchemy de AURA."""
 from app.models.adaptive_profile_db import AdaptiveProfileDB
+from app.models.auth_session_db import AuthSessionDB
 from app.models.conversation_context_db import ConversationContextDB
 from app.models.conversation_message_db import ConversationMessageDB
 from app.models.daily_plan_db import DailyPlanDB
