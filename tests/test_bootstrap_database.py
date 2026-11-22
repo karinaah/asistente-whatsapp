@@ -381,3 +381,94 @@ def test_bootstrap_preserves_file_created_during_validation(
         bootstrap.bootstrap_sqlite_database(database_url)
 
     assert database_path.read_bytes() == b"ARCHIVO_AJENO"
+
+
+def test_production_requires_explicit_database_url():
+    """Producción no debe utilizar SQLite por defecto."""
+    import os
+    import subprocess
+    import sys
+
+    env = os.environ.copy()
+    env.pop("AURA_DATABASE_URL", None)
+    env["ENVIRONMENT"] = "production"
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import app.config.database",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode != 0
+    assert "AURA_DATABASE_URL" in result.stderr
+
+
+
+def test_production_rejects_sqlite_database(tmp_path):
+    """Producción debe rechazar SQLite incluso con URL explícita."""
+
+    import os
+    import subprocess
+    import sys
+
+    database_path = tmp_path / "production.db"
+
+    env = os.environ.copy()
+    env["ENVIRONMENT"] = "production"
+    env["AURA_DATABASE_URL"] = (
+        f"sqlite:///{database_path.as_posix()}"
+    )
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import app.config.database",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode != 0
+    assert "PostgreSQL" in result.stderr
+    assert not database_path.exists()
+
+
+
+def test_production_accepts_postgresql_psycopg():
+    """Producción acepta PostgreSQL con psycopg."""
+
+    import os
+    import subprocess
+    import sys
+
+    env = os.environ.copy()
+    env["ENVIRONMENT"] = "production"
+    env["AURA_DATABASE_URL"] = (
+        "postgresql+psycopg://test_user:test_password"
+        "@localhost:5432/aura_test"
+    )
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "from app.config.database import DATABASE_URL; "
+                "from sqlalchemy.engine import make_url; "
+                "assert make_url(DATABASE_URL).drivername "
+                "== 'postgresql+psycopg'"
+            ),
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
