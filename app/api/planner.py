@@ -18,8 +18,14 @@ from app.services.adaptive_planning_service import (
     AdaptivePlanningService,
 )
 
+from app.config.auth_dependencies import get_current_user
+from app.models.user_db import UserDB
 
-router = APIRouter(prefix="/planner", tags=["Planner"])
+router = APIRouter(
+    prefix="/planner",
+    tags=["Planner"],
+    dependencies=[Depends(get_current_user)],
+)
 
 planner_service = PlannerService()
 
@@ -29,13 +35,25 @@ def create_plan(request: PlanningRequest) -> PlanningResponse:
     return planner_service.create_plan(request)
 
 
+
 @router.post("/create-from-db", response_model=PlanningResponse)
 def create_plan_from_db(
     request: PlanningFromDBRequest,
     db: Session = Depends(get_db),
     task_service: TaskService = Depends(get_task_service),
+    current_user: UserDB = Depends(get_current_user),
 ) -> PlanningResponse:
-    tasks = task_service.get_plannable(db)
+
+    tasks = task_service.get_for_user(
+        db=db,
+        user_id=current_user.id,
+    )
+
+    tasks = [
+        task
+        for task in tasks
+        if task.status in {"pendiente", "en_progreso"}
+    ]
 
     planning_request = PlanningRequest(
         tasks=tasks,
@@ -48,6 +66,7 @@ def create_plan_from_db(
     )
 
     return planner_service.create_plan(planning_request)
+
 
 @router.post(
     "/create-adaptive",

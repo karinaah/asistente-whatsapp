@@ -40,21 +40,22 @@ class TaskService:
             for task_db in tasks_db
         ]
 
+
     def get_for_user(
         self,
         db: Session,
         user_id: int,
     ) -> list[Task]:
-        tasks = self.get_all(db)
+        tasks_db = self.task_repository.get_for_user(
+            db=db,
+            user_id=user_id,
+        )
 
         return [
-            task
-            for task in tasks
-            if (
-                task.user_id is None
-                or task.user_id == user_id
-            )
+            Task.model_validate(task_db)
+            for task_db in tasks_db
         ]
+
 
     def get_by_id(
         self,

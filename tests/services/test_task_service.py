@@ -119,3 +119,56 @@ def test_mark_completed_does_not_modify_other_user_task():
 
     finally:
         db.close()
+
+
+def test_get_for_user_excludes_other_users_and_legacy_tasks():
+    db = create_test_db()
+
+    try:
+        user_1 = UserDB(name="Usuario 1")
+        user_2 = UserDB(name="Usuario 2")
+
+        db.add_all([user_1, user_2])
+        db.commit()
+        db.refresh(user_1)
+        db.refresh(user_2)
+
+        service = TaskService()
+
+        service.create(
+            db,
+            Task(
+                user_id=user_1.id,
+                title="Tarea privada usuario 1",
+                estimated_minutes=30,
+            ),
+        )
+
+        service.create(
+            db,
+            Task(
+                user_id=user_2.id,
+                title="Tarea privada usuario 2",
+                estimated_minutes=30,
+            ),
+        )
+
+        service.create(
+            db,
+            Task(
+                title="Tarea sin propietario",
+                estimated_minutes=30,
+            ),
+        )
+
+        tasks = service.get_for_user(
+            db=db,
+            user_id=user_1.id,
+        )
+
+        assert len(tasks) == 1
+        assert tasks[0].title == "Tarea privada usuario 1"
+        assert tasks[0].user_id == user_1.id
+
+    finally:
+        db.close()

@@ -43,6 +43,20 @@ class TaskRepository:
     def get_all(self, db: Session) -> list[TaskDB]:
         return db.query(TaskDB).order_by(TaskDB.id.desc()).all()
 
+
+    def get_for_user(
+        self,
+        db: Session,
+        user_id: int,
+    ) -> list[TaskDB]:
+        return (
+            db.query(TaskDB)
+            .filter(TaskDB.user_id == user_id)
+            .order_by(TaskDB.id.desc())
+            .all()
+        )
+
+
     def get_by_id(
         self,
         db: Session,
