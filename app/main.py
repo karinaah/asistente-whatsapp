@@ -31,6 +31,7 @@ from app.api import explanation_api
 from app.api.assistant_chat import (
     router as assistant_chat_router,
 )
+from app.config.csrf import csrf_protection
 from app.web.routes import router as web_router
 configure_logging()
 
@@ -40,9 +41,12 @@ logger = logging.getLogger(__name__)
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
+    docs_url=None if settings.is_production else "/docs",
+    redoc_url=None if settings.is_production else "/redoc",
+    openapi_url=None if settings.is_production else "/openapi.json",
 )
 register_exception_handlers(app)
-
+app.middleware("http")(csrf_protection)
 app.mount(
     "/static",
     StaticFiles(directory="app/static"),
@@ -68,17 +72,19 @@ def home() -> dict[str, str]:
     }
 
 
-app.include_router(tasks_router)
-app.include_router(planner_router)
-app.include_router(assistant_router)
-app.include_router(decision_router)
-app.include_router(human_state_router)
-app.include_router(recommendation_history_router)
-app.include_router(task_execution_router)
-app.include_router(adaptive_profile_router)
-app.include_router(
-    explanation_api.router
-)
-app.include_router(assistant_chat_router)
+# Experimental APIs available only outside production.
+if settings.experimental_api_enabled:
+    app.include_router(tasks_router)
+    app.include_router(planner_router)
+    app.include_router(assistant_router)
+    app.include_router(decision_router)
+    app.include_router(human_state_router)
+    app.include_router(recommendation_history_router)
+    app.include_router(task_execution_router)
+    app.include_router(adaptive_profile_router)
+    app.include_router(explanation_api.router)
+    app.include_router(assistant_chat_router)
+
+# Web and authentication routes.
 app.include_router(web_router)
 app.include_router(auth_router)

@@ -1,3 +1,4 @@
+from app.config.settings import settings
 from datetime import date, datetime, time
 from uuid import uuid4
 
@@ -479,6 +480,7 @@ def chat_page(
         key="aura_session_id",
         value=session_id,
         httponly=True,
+        secure=settings.cookie_secure,
         samesite="lax",
     )
 
@@ -535,6 +537,7 @@ def chat_message(
         key="aura_session_id",
         value=session_id,
         httponly=True,
+        secure=settings.cookie_secure,
         samesite="lax",
     )
 

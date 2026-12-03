@@ -9,10 +9,23 @@ class Settings:
     app_name: str = os.getenv("APP_NAME", "AURA")
     app_version: str = os.getenv("APP_VERSION", "1.3.0")
     environment: str = os.getenv("ENVIRONMENT", "development")
+    public_origin: str = os.getenv(
+        "AURA_PUBLIC_ORIGIN", ""
+    ).strip().rstrip("/")
+    @property
+    def is_production(self) -> bool:
+        return self.environment.strip().lower() == "production"
 
     @property
+    def public_registration_enabled(self) -> bool:
+        return not self.is_production
+
+    @property
+    def experimental_api_enabled(self) -> bool:
+        return not self.is_production
+    @property
     def cookie_secure(self) -> bool:
-        return self.environment.lower() != "development"
+        return self.environment.strip().lower() != "development"
 
     USE_MOCK_AI: bool = (
         os.getenv("USE_MOCK_AI", "true").lower() == "true"

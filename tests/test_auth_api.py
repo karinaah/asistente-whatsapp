@@ -317,7 +317,7 @@ def test_login_form_missing_password():
 
     assert response.status_code == 422
 
-def test_login_cookie_secure_by_environment():
+def test_login_cookie_secure_by_environment(monkeypatch):
     user = UserDB(
         id=10,
         email="test@example.com",
@@ -325,50 +325,57 @@ def test_login_cookie_secure_by_environment():
         password_hash="hashed-password",
     )
 
-    original_environment = settings.environment
+    monkeypatch.setattr(
+        settings,
+        "public_origin",
+        "https://testserver",
+    )
 
-    try:
-        for environment, expected_secure in [
-            ("development", False),
-            ("production", True),
-        ]:
-            settings.environment = environment
+    for environment, expected_secure in [
+        ("development", False),
+        ("production", True),
+    ]:
+        monkeypatch.setattr(
+            settings,
+            "environment",
+            environment,
+        )
 
-            with (
-                patch("app.api.auth.UserService") as user_service_class,
-                patch("app.api.auth.AuthSessionService") as session_service_class,
-            ):
-                user_service_class.return_value.authenticate_user.return_value = user
+        with (
+            patch("app.api.auth.UserService") as user_service_class,
+            patch("app.api.auth.AuthSessionService") as session_service_class,
+        ):
+            user_service_class.return_value.authenticate_user.return_value = user
 
-                session_service = session_service_class.return_value
-                session_service.create_session.return_value = (
-                    "test-token",
-                    object(),
-                )
-                session_service.SESSION_DURATION_DAYS = 7
+            session_service = session_service_class.return_value
+            session_service.create_session.return_value = (
+                "test-token",
+                object(),
+            )
+            session_service.SESSION_DURATION_DAYS = 7
 
-                response = client.post(
-                    "/auth/login/form",
-                    data={
-                        "email": "test@example.com",
-                        "password": "SecurePassword123!",
-                    },
-                    follow_redirects=False,
-                )
+            response = client.post(
+                "/auth/login/form",
+                data={
+                    "email": "test@example.com",
+                    "password": "SecurePassword123!",
+                },
+                headers={
+                    "Origin": "https://testserver",
+                },
+                follow_redirects=False,
+            )
 
-            assert response.status_code == 303
+        assert response.status_code == 303
 
-            cookie_attributes = [
-                part.strip().lower()
-                for part in response.headers["set-cookie"].split(";")
-            ]
+        cookie_attributes = [
+            part.strip().lower()
+            for part in response.headers["set-cookie"].split(";")
+        ]
 
-            assert ("secure" in cookie_attributes) == expected_secure
-            assert "httponly" in cookie_attributes
-            assert "samesite=lax" in cookie_attributes
-
-    finally:
-        settings.environment = original_environment
+        assert ("secure" in cookie_attributes) == expected_secure
+        assert "httponly" in cookie_attributes
+        assert "samesite=lax" in cookie_attributes
 
 def test_register_form_success():
     with patch("app.api.auth.UserService") as service_class:

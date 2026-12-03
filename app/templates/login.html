@@ -63,10 +63,12 @@
                 </button>
             </form>
 
+            {% if public_registration_enabled %}
             <p>
                 ¿Todavía no tienes una cuenta?
                 <a href="/auth/register">Regístrate aquí</a>
             </p>
+            {% endif %}
         </div>
 
     </div>

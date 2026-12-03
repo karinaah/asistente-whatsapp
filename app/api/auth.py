@@ -19,6 +19,15 @@ router = APIRouter(
 )
 templates = Jinja2Templates(directory="app/templates")
 
+
+def require_public_registration() -> None:
+    if not settings.public_registration_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not found",
+        )
+
+
 class RegisterRequest(BaseModel):
     email: str
     password: str
@@ -46,10 +55,14 @@ def login_page(request: Request):
         name="login.html",
         context={
             "error": None,
+            "public_registration_enabled": settings.public_registration_enabled,
         },
     )
 
-@router.get("/register")
+@router.get(
+    "/register",
+    dependencies=[Depends(require_public_registration)],
+)
 def register_page(request: Request):
     return templates.TemplateResponse(
         request=request,
@@ -63,6 +76,7 @@ def register_page(request: Request):
     "/register",
     response_model=RegisterResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_public_registration)],
 )
 def register(
     request: RegisterRequest,
@@ -190,6 +204,7 @@ def login_form(
             name="login.html",
             context={
                 "error": "Correo o contraseña incorrectos",
+                "public_registration_enabled": settings.public_registration_enabled,
             },
             status_code=401,
         )
@@ -218,7 +233,10 @@ def login_form(
 
     return response
 
-@router.post("/register/form")
+@router.post(
+    "/register/form",
+    dependencies=[Depends(require_public_registration)],
+)
 def register_form(
     request: Request,
     email: str = Form(...),
