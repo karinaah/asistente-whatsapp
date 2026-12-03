@@ -77,9 +77,11 @@ def test_get_plannable_filters_tasks_by_user():
         }
 
         assert "Tarea usuario 1" in titles
-        assert "Tarea legacy" in titles
+        assert "Tarea legacy" not in titles
         assert "Tarea usuario 2" not in titles
 
+        assert len(tasks) == 1
+        assert all(task.user_id == user_1.id for task in tasks)
     finally:
         db.close()
 

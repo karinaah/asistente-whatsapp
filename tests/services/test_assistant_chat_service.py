@@ -72,7 +72,7 @@ def test_chat_recommendation(monkeypatch):
     monkeypatch.setattr(
         service.recommendation_workflow_service,
         "recommend",
-        lambda db, request: FakeRecommendation(),
+        lambda db, request, user_id=None: FakeRecommendation(),
     )
 
     response = service.chat(
@@ -170,9 +170,8 @@ def test_chat_explanation(monkeypatch):
     monkeypatch.setattr(
         service.recommendation_history_service,
         "get_latest",
-        lambda db: fake_history,
+        lambda db, user_id=None: fake_history,
     )
-
     response = service.chat(
         db=None,
         request=AssistantChatRequest(
@@ -245,7 +244,7 @@ def test_chat_stores_last_recommendation(
     monkeypatch.setattr(
         service.recommendation_workflow_service,
         "recommend",
-        lambda db, request: fake_recommendation,
+        lambda db, request, user_id=None: fake_recommendation,
     )
 
     service.chat(
@@ -286,10 +285,11 @@ def test_chat_uses_memory_for_follow_up_explanation(
 
     fake_recommendation = FakeRecommendation()
 
+
     monkeypatch.setattr(
         service.recommendation_workflow_service,
         "recommend",
-        lambda db, request: fake_recommendation,
+        lambda db, request, user_id=None: fake_recommendation,
     )
 
     # Primera interacción:
@@ -306,12 +306,13 @@ def test_chat_uses_memory_for_follow_up_explanation(
     monkeypatch.setattr(
         service.recommendation_history_service,
         "get_latest",
-        lambda db: (_ for _ in ()).throw(
+        lambda db, user_id=None: (_ for _ in ()).throw(
             AssertionError(
                 "No debería consultar el historial."
             )
         ),
     )
+
 
     second_response = service.chat(
         db=None,
@@ -472,7 +473,7 @@ def test_chat_creates_task_from_natural_language(
     monkeypatch.setattr(
         service.task_creation_workflow_service,
         "create_from_text",
-        lambda db, text, reference_date: [
+        lambda db, text, reference_date, user_id=None: [
             created_task
         ],
     )
@@ -506,7 +507,7 @@ def test_chat_creates_personal_exercise_task(
     monkeypatch.setattr(
         service.task_creation_workflow_service,
         "create_from_text",
-        lambda db, text, reference_date: [
+        lambda db, text, reference_date, user_id=None: [
             created_task
         ],
     )
@@ -991,7 +992,7 @@ def test_chat_creates_urgent_task_and_replans(
     monkeypatch.setattr(
         service.task_creation_workflow_service,
         "create_from_text",
-        lambda db, text, reference_date: [
+        lambda db, text, reference_date, user_id=None: [
             urgent_task
         ],
     )
@@ -1587,7 +1588,7 @@ def test_chat_urgent_task_replans_private_session(monkeypatch):
         monkeypatch.setattr(
             service.task_creation_workflow_service,
             "create_from_text",
-            lambda db, text, reference_date: [urgent_task],
+            lambda db, text, reference_date, user_id=None: [urgent_task],
         )
 
         plan = PlanningResponse(

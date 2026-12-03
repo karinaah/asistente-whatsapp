@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-
+from app.models.task import TaskStatus
 from app.config.dependencies import get_db
 from app.config.service_dependencies import get_task_service
 from app.models.schedule import (
@@ -52,7 +52,10 @@ def create_plan_from_db(
     tasks = [
         task
         for task in tasks
-        if task.status in {"pendiente", "en_progreso"}
+        if task.status in {
+            TaskStatus.pending,
+            TaskStatus.in_progress,
+        }
     ]
 
     planning_request = PlanningRequest(
@@ -68,6 +71,7 @@ def create_plan_from_db(
     return planner_service.create_plan(planning_request)
 
 
+
 @router.post(
     "/create-adaptive",
     response_model=PlanningResponse,
@@ -79,8 +83,22 @@ def create_adaptive_plan(
     adaptive_planning_service: AdaptivePlanningService = Depends(
         get_adaptive_planning_service
     ),
-):
-    tasks = task_service.get_plannable(db)
+    current_user: UserDB = Depends(get_current_user),
+) -> PlanningResponse:
+
+    tasks = task_service.get_for_user(
+        db=db,
+        user_id=current_user.id,
+    )
+
+    tasks = [
+        task
+        for task in tasks
+        if task.status in {
+            TaskStatus.pending,
+            TaskStatus.in_progress,
+        }
+    ]
 
     planning_request = PlanningRequest(
         tasks=tasks,
@@ -95,4 +113,5 @@ def create_adaptive_plan(
     return adaptive_planning_service.create_plan(
         db=db,
         request=planning_request,
+        user_id=current_user.id,
     )

@@ -1,11 +1,19 @@
 
 import pytest
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+
 from scripts.bootstrap_database import (
     validate_database_url,
     validate_empty_database,
 )
 
+def get_expected_alembic_head():
+    config = Config("alembic.ini")
+    script = ScriptDirectory.from_config(config)
+
+    return script.get_current_head()
 
 def test_bootstrap_rejects_missing_url():
     with pytest.raises(ValueError, match="explícita"):
@@ -273,7 +281,7 @@ def test_stamp_database_revision_uses_explicit_connection(tmp_path):
                 text("SELECT version_num FROM alembic_version")
             ).scalar_one()
 
-            assert revision == "691dbc404f52"
+            assert revision == get_expected_alembic_head()
 
     finally:
         engine.dispose()
@@ -307,7 +315,7 @@ def test_bootstrap_sqlite_database_complete(tmp_path):
                 text("SELECT version_num FROM alembic_version")
             ).scalar_one()
 
-            assert revision == "691dbc404f52"
+            assert revision == get_expected_alembic_head()
 
     finally:
         engine.dispose()

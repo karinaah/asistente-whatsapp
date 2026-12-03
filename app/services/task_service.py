@@ -203,26 +203,26 @@ class TaskService:
         return task
     
     
+
     def get_plannable(
         self,
         db: Session,
         user_id: int | None = None,
     ) -> list[Task]:
-        tasks = self.get_all(db)
+
+        if user_id is None:
+            tasks = self.get_all(db)
+        else:
+            tasks = self.get_for_user(
+                db=db,
+                user_id=user_id,
+            )
 
         return [
             task
             for task in tasks
-            if (
-                task.status
-                in {
-                    TaskStatus.pending,
-                    TaskStatus.in_progress,
-                }
-                and (
-                    user_id is None
-                    or task.user_id is None
-                    or task.user_id == user_id
-                )
-            )
-        ] 
+            if task.status in {
+                TaskStatus.pending,
+                TaskStatus.in_progress,
+            }
+        ]

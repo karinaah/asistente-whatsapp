@@ -1,6 +1,16 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    JSON,
+    String,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.config.database import Base
@@ -8,6 +18,21 @@ from app.config.database import Base
 
 class ConversationContextDB(Base):
     __tablename__ = "conversation_context"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "session_id",
+            name="uq_conversation_context_user_session",
+        ),
+        Index(
+            "uq_conversation_context_legacy_session",
+            "session_id",
+            unique=True,
+            sqlite_where=text("user_id IS NULL"),
+            postgresql_where=text("user_id IS NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -23,11 +48,9 @@ class ConversationContextDB(Base):
 
     session_id: Mapped[str] = mapped_column(
         String(100),
-        unique=True,
         nullable=False,
         default="default",
     )
-
     last_intent: Mapped[str | None] = mapped_column(
         String(50),
         nullable=True,

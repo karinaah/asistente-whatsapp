@@ -598,6 +598,7 @@ class AssistantChatService:
 
         replanning_request = ReplanningRequest(
             plan_date=request.plan_date,
+            user_id=request.user_id,
             planning_start_time=now.time().replace(
                 second=0,
                 microsecond=0,
@@ -680,6 +681,7 @@ class AssistantChatService:
             .recommend(
                 db=db,
                 request=planning_request,
+                user_id=request.user_id,
             )
         )
 
@@ -781,11 +783,15 @@ class AssistantChatService:
             )
 
         # Si no hay memoria, usa el historial (fallback)
+
+        # Si no hay memoria, usa el historial del usuario
         latest = (
             self.recommendation_history_service
-            .get_latest(db)
+            .get_latest(
+                db=db,
+                user_id=request.user_id,
+            )
         )
-
         if latest is None:
             return AssistantChatResponse(
                 answer=(
@@ -966,15 +972,16 @@ class AssistantChatService:
         db: Session,
         request: AssistantChatRequest,
     ) -> AssistantChatResponse:
+
         tasks = (
             self.task_creation_workflow_service
             .create_from_text(
                 db=db,
                 text=request.message,
                 reference_date=request.plan_date,
+                user_id=request.user_id,
             )
         )
-
         if not tasks:
             return AssistantChatResponse(
                 answer="No pude crear una tarea a partir de tu mensaje."
@@ -996,6 +1003,7 @@ class AssistantChatService:
 
                 replanning_request = ReplanningRequest(
                     plan_date=request.plan_date,
+                    user_id=request.user_id,
                     planning_start_time=now.time().replace(
                         second=0,
                         microsecond=0,

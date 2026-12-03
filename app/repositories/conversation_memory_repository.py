@@ -8,28 +8,39 @@ from app.models.schedule import PlanningResponse
 
 
 class ConversationMemoryRepository:
+
+    def _get_context_db(
+        self,
+        db: Session,
+        session_id: str,
+        user_id: int | None,
+    ) -> ConversationContextDB | None:
+
+        return (
+            db.query(ConversationContextDB)
+            .filter(
+                ConversationContextDB.session_id == session_id,
+                ConversationContextDB.user_id == user_id,
+            )
+            .one_or_none()
+        )
+
     def get(
         self,
         db: Session,
         session_id: str = "default",
         user_id: int | None = None,
     ) -> ConversationContext:
-        context_db = (
-            db.query(ConversationContextDB)
-            .filter(
-                ConversationContextDB.session_id
-                == session_id
-            )
-            .first()
-        )
 
+        context_db = self._get_context_db(
+            db=db,
+            session_id=session_id,
+            user_id=user_id,
+        )
 
         if context_db is None:
             return ConversationContext()
-        if context_db.user_id is not None and context_db.user_id != user_id:
-            raise PermissionError(
-                "No tienes permiso para consultar esta sesión."
-            )
+
         return ConversationContext(
             last_intent=(
                 AssistantIntent(context_db.last_intent)
@@ -58,7 +69,6 @@ class ConversationMemoryRepository:
             ),
         )
 
-
     def save(
         self,
         db: Session,
@@ -66,27 +76,20 @@ class ConversationMemoryRepository:
         session_id: str = "default",
         user_id: int | None = None,
     ) -> ConversationContextDB:
-        context_db = (
-            db.query(ConversationContextDB)
-            .filter(
-                ConversationContextDB.session_id
-                == session_id
-            )
-            .first()
-        )
 
+        context_db = self._get_context_db(
+            db=db,
+            session_id=session_id,
+            user_id=user_id,
+        )
 
         if context_db is None:
             context_db = ConversationContextDB(
                 session_id=session_id,
                 user_id=user_id,
             )
-            db.add(context_db)
-        elif context_db.user_id is not None and context_db.user_id != user_id:
-            raise PermissionError(
-                "No tienes permiso para modificar esta sesión."
-            )
 
+            db.add(context_db)
 
         context_db.last_intent = (
             context.last_intent.value
@@ -129,32 +132,12 @@ class ConversationMemoryRepository:
         session_id: str = "default",
         user_id: int | None = None,
     ) -> None:
-        context_db = (
-            db.query(ConversationContextDB)
-            .filter(
-                ConversationContextDB.session_id == session_id
-            )
-            .first()
+
+        context_db = self._get_context_db(
+            db=db,
+            session_id=session_id,
+            user_id=user_id,
         )
-
-        if context_db is None:
-            return
-
-        if context_db.user_id is not None and context_db.user_id != user_id:
-            raise PermissionError(
-                "No tienes permiso para eliminar esta sesión."
-            )
-
-        db.delete(context_db)
-        db.commit()
-        context_db = (
-            db.query(ConversationContextDB)
-            .filter(
-                ConversationContextDB.session_id
-                == session_id
-            )
-            .first()
-        )        
 
         if context_db is None:
             return

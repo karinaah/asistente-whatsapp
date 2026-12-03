@@ -19,11 +19,13 @@ class TaskCreationWorkflowService:
         self.task_analyzer_service = task_analyzer_service
         self.task_repository = task_repository
 
+
     def create_from_text(
         self,
         db: Session,
         text: str,
         reference_date: date,
+        user_id: int | None = None,
     ) -> list[Task]:
         extracted_tasks = self.ai_service.extract_tasks(
             text
@@ -37,9 +39,13 @@ class TaskCreationWorkflowService:
         saved_tasks = []
 
         for task in analyzed_tasks:
+            task_for_user = task.model_copy(
+                update={"user_id": user_id}
+            )
+
             saved_task = self.task_repository.save(
                 db=db,
-                task=task,
+                task=task_for_user,
             )
 
             saved_tasks.append(

@@ -1,3 +1,4 @@
+
 import json
 
 from sqlalchemy.orm import Session
@@ -10,12 +11,15 @@ from app.models.recommendation_history_db import (
 
 
 class RecommendationHistoryRepository:
+
     def save(
         self,
         db: Session,
         recommendation: Recommendation,
         human_state: HumanState | None,
+        user_id: int | None = None,
     ) -> RecommendationHistoryDB:
+
         reasons_json = json.dumps(
             [
                 {
@@ -29,6 +33,7 @@ class RecommendationHistoryRepository:
         )
 
         history_db = RecommendationHistoryDB(
+            user_id=user_id,
             task_id=recommendation.task.id,
             task_title=recommendation.task.title,
             score=recommendation.score,
@@ -65,23 +70,35 @@ class RecommendationHistoryRepository:
     def get_all(
         self,
         db: Session,
+        user_id: int | None = None,
     ) -> list[RecommendationHistoryDB]:
+
         return (
             db.query(RecommendationHistoryDB)
+            .filter(
+                RecommendationHistoryDB.user_id == user_id
+            )
             .order_by(
-                RecommendationHistoryDB.created_at.desc()
+                RecommendationHistoryDB.created_at.desc(),
+                RecommendationHistoryDB.id.desc(),
             )
             .all()
         )
-    
+
     def get_latest(
         self,
         db: Session,
+        user_id: int | None = None,
     ) -> RecommendationHistoryDB | None:
+
         return (
             db.query(RecommendationHistoryDB)
+            .filter(
+                RecommendationHistoryDB.user_id == user_id
+            )
             .order_by(
-                RecommendationHistoryDB.created_at.desc()
+                RecommendationHistoryDB.created_at.desc(),
+                RecommendationHistoryDB.id.desc(),
             )
             .first()
-        )    
+        )

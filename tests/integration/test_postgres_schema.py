@@ -3,7 +3,8 @@ import os
 
 import pytest
 from sqlalchemy import create_engine, inspect, text
-
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 
 @pytest.mark.postgres
 def test_postgres_schema_and_alembic():
@@ -52,7 +53,11 @@ def test_postgres_schema_and_alembic():
                 text("SELECT version_num FROM alembic_version")
             ).scalar_one()
 
-            assert revision == "691dbc404f52"
+
+            config = Config("alembic.ini")
+            script = ScriptDirectory.from_config(config)
+
+            assert revision == script.get_current_head()
 
     finally:
         engine.dispose()

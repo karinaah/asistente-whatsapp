@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, Integer, String, Text
+from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.config.database import Base
@@ -14,7 +14,15 @@ class RecommendationHistoryDB(Base):
         primary_key=True,
         index=True,
     )
-
+    user_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey(
+            "users.id",
+            name="fk_recommendation_history_user_id",
+        ),
+        nullable=True,
+        index=True,
+    )
     task_id: Mapped[int | None] = mapped_column(
         Integer,
         nullable=True,

@@ -1,3 +1,4 @@
+
 from datetime import datetime
 
 from sqlalchemy.orm import Session
@@ -23,6 +24,7 @@ from app.services.recommendation_history_service import (
 
 
 class RecommendationWorkflowService:
+
     def __init__(self) -> None:
         self.planning_workflow_service = (
             PlanningWorkflowService()
@@ -42,22 +44,31 @@ class RecommendationWorkflowService:
         self,
         db: Session,
         request: PlanningFromDBRequest,
+        user_id: int | None = None,
     ) -> Recommendation | None:
+
         plan = (
             self.planning_workflow_service
             .create_plan_from_db(
                 db=db,
                 request=request,
+                user_id=user_id,
             )
         )
 
         human_state = (
             request.human_state
-            or self.human_state_service.get_latest(db)
+            or self.human_state_service.get_latest(
+                db=db,
+                user_id=user_id,
+            )
         )
 
         adaptive_profile = (
-            self.adaptive_profile_service.get(db)
+            self.adaptive_profile_service.get(
+                db=db,
+                user_id=user_id,
+            )
         )
 
         decision_context = DecisionContext(
@@ -80,6 +91,7 @@ class RecommendationWorkflowService:
                 db=db,
                 recommendation=recommendation,
                 human_state=human_state,
+                user_id=user_id,
             )
 
         return recommendation
