@@ -278,3 +278,61 @@ body {
 .replan-reject:hover {
     background-color: #f0f0f0;
 }
+
+
+/* Shared navigation */
+
+.aura-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.navigation-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.aura-navigation .logout-form {
+    display: inline-flex;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+.aura-navigation .logout-button {
+    width: auto;
+    margin: 0;
+    padding: 8px 14px;
+    background: transparent;
+    color: #64748b;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+
+.aura-navigation .logout-button:hover {
+    background: #fef2f2;
+    color: #b91c1c;
+    border-color: #fecaca;
+}
+
+@media (max-width: 600px) {
+    .aura-navigation {
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .navigation-links {
+        font-size: 13px;
+    }
+}

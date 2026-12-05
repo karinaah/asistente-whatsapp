@@ -194,3 +194,126 @@ def test_legacy_user_cookie_cannot_access_web(auth_client):
 
     # La cookie antigua no debe permitir el acceso
     assert response.status_code == 401
+
+def test_web_logout_revokes_real_session(auth_client):
+
+    register_response = auth_client.post(
+        "/auth/register/form",
+        data={
+            "name": "Usuario Logout",
+            "email": "logout@example.com",
+            "password": "SecurePassword123!",
+        },
+        follow_redirects=False,
+    )
+
+    assert register_response.status_code == 303
+
+    login_response = auth_client.post(
+        "/auth/login/form",
+        data={
+            "email": "logout@example.com",
+            "password": "SecurePassword123!",
+        },
+        follow_redirects=False,
+    )
+
+    assert login_response.status_code == 303
+
+    token = auth_client.cookies.get("aura_auth_token")
+
+    assert token is not None
+
+    protected_paths = [
+        "/web",
+        "/web/tasks",
+        "/web/routines",
+        "/web/availability",
+        "/web/chat",
+    ]
+
+    # Comprobar acceso y presencia del boton.
+    for path in protected_paths:
+
+        response = auth_client.get(path)
+
+        assert response.status_code == 200
+        assert 'action="/auth/logout/form"' in response.text
+        assert "Cerrar sesión" in response.text
+
+    assert auth_client.cookies.get("aura_session_id") is not None
+
+    # Cerrar sesion desde la interfaz web.
+    logout_response = auth_client.post(
+        "/auth/logout/form",
+        follow_redirects=False,
+    )
+
+    assert logout_response.status_code == 303
+    assert logout_response.headers["location"] == "/auth/login"
+
+    assert auth_client.cookies.get("aura_auth_token") is None
+    assert auth_client.cookies.get("aura_session_id") is None
+
+    # Comprobar que todas las pantallas quedan protegidas.
+    for path in protected_paths:
+
+        response = auth_client.get(
+            path,
+            follow_redirects=False,
+        )
+
+        assert response.status_code == 401
+
+    # Intentar reutilizar el token revocado.
+    auth_client.cookies.set(
+        "aura_auth_token",
+        token,
+    )
+
+    response = auth_client.get(
+        "/web",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 401
+
+    auth_client.cookies.clear()
+
+    # Comprobar directamente la revocacion en la BD.
+    from app.services.auth_session_service import AuthSessionService
+
+    db_generator = app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    try:
+
+        revoked_session = AuthSessionService().validate_session(
+            db=db,
+            token=token,
+        )
+
+        assert revoked_session is None
+
+    finally:
+
+        db_generator.close()
+
+    # El usuario debe poder iniciar una nueva sesion.
+    new_login = auth_client.post(
+        "/auth/login/form",
+        data={
+            "email": "logout@example.com",
+            "password": "SecurePassword123!",
+        },
+        follow_redirects=False,
+    )
+
+    assert new_login.status_code == 303
+
+    new_token = auth_client.cookies.get("aura_auth_token")
+
+    assert new_token is not None
+    assert new_token != token
+
+    assert auth_client.get("/web").status_code == 200

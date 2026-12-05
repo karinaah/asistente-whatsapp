@@ -439,3 +439,110 @@ def test_register_form_missing_password():
         service_class.return_value.register_user.assert_not_called()
 
     assert response.status_code == 422
+
+def test_logout_form_revokes_session_and_redirects():
+
+    with patch(
+        "app.api.auth.AuthSessionService"
+    ) as service_class:
+
+        response = client.post(
+            "/auth/logout/form",
+            cookies={
+                "aura_auth_token": "valid-test-token",
+                "aura_session_id": "conversation-test",
+            },
+            follow_redirects=False,
+        )
+
+        service_class.return_value.revoke_session.assert_called_once()
+
+        arguments = (
+            service_class.return_value
+            .revoke_session.call_args.kwargs
+        )
+
+        assert arguments["token"] == "valid-test-token"
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/auth/login"
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_logout_form_clears_session_cookies():
+
+    with patch("app.api.auth.AuthSessionService"):
+
+        response = client.post(
+            "/auth/logout/form",
+            cookies={
+                "aura_auth_token": "valid-test-token",
+                "aura_session_id": "conversation-test",
+            },
+            follow_redirects=False,
+        )
+
+    cookie_headers = response.headers.get_list(
+        "set-cookie"
+    )
+
+    for cookie_name in [
+        "aura_auth_token",
+        "aura_session_id",
+    ]:
+
+        cookie_header = next(
+            header.lower()
+            for header in cookie_headers
+            if header.startswith(f"{cookie_name}=")
+        )
+
+        assert "max-age=0" in cookie_header
+        assert "httponly" in cookie_header
+        assert "path=/" in cookie_header
+        assert "samesite=lax" in cookie_header
+
+        assert (
+            "secure" in cookie_header.split("; ")
+        ) == settings.cookie_secure
+
+
+def test_logout_form_without_token():
+
+    client.cookies.clear()
+
+    with patch(
+        "app.api.auth.AuthSessionService"
+    ) as service_class:
+
+        response = client.post(
+            "/auth/logout/form",
+            follow_redirects=False,
+        )
+
+        service_class.assert_not_called()
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/auth/login"
+
+
+def test_logout_form_with_unknown_token():
+
+    with patch(
+        "app.api.auth.AuthSessionService"
+    ) as service_class:
+
+        service_class.return_value.revoke_session.return_value = False
+
+        response = client.post(
+            "/auth/logout/form",
+            cookies={
+                "aura_auth_token": "unknown-token",
+            },
+            follow_redirects=False,
+        )
+
+        service_class.return_value.revoke_session.assert_called_once()
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/auth/login"

@@ -185,6 +185,34 @@ def logout(
         "message": "Sesión cerrada correctamente",
     }
 
+@router.post("/logout/form")
+def logout_form(
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    response = RedirectResponse(
+        url="/auth/login",
+        status_code=303,
+    )
+
+    logout(
+        request=request,
+        response=response,
+        db=db,
+    )
+
+    response.delete_cookie(
+        key="aura_session_id",
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite="lax",
+    )
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return response
+
 @router.post("/login/form")
 def login_form(
     request: Request,

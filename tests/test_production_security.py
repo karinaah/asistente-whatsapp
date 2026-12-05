@@ -415,3 +415,138 @@ def test_production_chat_post_requires_authentication(
     )
 
     assert response.status_code == 401
+
+def test_production_web_logout(production_client):
+
+    login_response = production_client.post(
+        "/auth/login/form",
+        data={
+            "email": "private@example.com",
+            "password": "SecurePassword123!",
+        },
+        follow_redirects=False,
+    )
+
+    assert login_response.status_code == 303
+
+    token = production_client.cookies.get(
+        "aura_auth_token"
+    )
+
+    assert token is not None
+
+    chat_response = production_client.get("/web/chat")
+
+    assert chat_response.status_code == 200
+
+    assert production_client.cookies.get(
+        "aura_session_id"
+    ) is not None
+
+    logout_response = production_client.post(
+        "/auth/logout/form",
+        follow_redirects=False,
+    )
+
+    assert logout_response.status_code == 303
+
+    assert (
+        logout_response.headers["location"]
+        == "/auth/login"
+    )
+
+    assert (
+        logout_response.headers["cache-control"]
+        == "no-store"
+    )
+
+    cookie_headers = logout_response.headers.get_list(
+        "set-cookie"
+    )
+
+    for cookie_name in [
+        "aura_auth_token",
+        "aura_session_id",
+    ]:
+
+        cookie_header = next(
+            header.lower()
+            for header in cookie_headers
+            if header.startswith(f"{cookie_name}=")
+        )
+
+        assert "max-age=0" in cookie_header
+        assert "secure" in cookie_header.split("; ")
+        assert "httponly" in cookie_header
+        assert "samesite=lax" in cookie_header
+
+    assert production_client.cookies.get(
+        "aura_auth_token"
+    ) is None
+
+    assert production_client.cookies.get(
+        "aura_session_id"
+    ) is None
+
+    assert production_client.get("/web").status_code == 401
+
+    # El token revocado tampoco debe funcionar.
+    production_client.cookies.set(
+        "aura_auth_token",
+        token,
+    )
+
+    assert production_client.get("/web").status_code == 401
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "https://external.example.com",
+        "null",
+        None,
+    ],
+)
+def test_production_web_logout_blocks_invalid_origin(
+    production_client,
+    origin,
+):
+
+    login_response = production_client.post(
+        "/auth/login/form",
+        data={
+            "email": "private@example.com",
+            "password": "SecurePassword123!",
+        },
+        follow_redirects=False,
+    )
+
+    assert login_response.status_code == 303
+
+    token = production_client.cookies.get(
+        "aura_auth_token"
+    )
+
+    assert token is not None
+
+    production_client.headers.pop("origin", None)
+    production_client.headers.pop("referer", None)
+
+    headers = {}
+
+    if origin is not None:
+        headers["Origin"] = origin
+
+    response = production_client.post(
+        "/auth/logout/form",
+        headers=headers,
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 403
+
+    # El intento externo no debe cerrar la sesion.
+    assert production_client.cookies.get(
+        "aura_auth_token"
+    ) == token
+
+    assert production_client.get("/web").status_code == 200
