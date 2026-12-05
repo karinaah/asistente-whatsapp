@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -104,11 +104,19 @@ class RecurringAvailabilityService:
             for availability in availabilities
         )
 
-        end_hour = max(
-            availability.end_time.hour
+        latest_end = max(
+            availability.end_time
             for availability in availabilities
         )
 
+        end_hour = latest_end.hour
+
+        if (
+            latest_end.minute > 0
+            or latest_end.second > 0
+            or latest_end.microsecond > 0
+        ):
+            end_hour += 1
         return start_hour, end_hour
 
     def build_unavailable_blocks(
@@ -117,47 +125,110 @@ class RecurringAvailabilityService:
         user_id: int,
         target_date: date,
     ) -> list[TimeBlock]:
+
         availabilities = self.get_active_for_date(
             db,
             user_id=user_id,
             target_date=target_date,
         )
 
-        if len(availabilities) < 2:
+        if not availabilities:
             return []
 
-        availabilities = sorted(
-            availabilities,
-            key=lambda availability: (
-                availability.start_time
-            ),
+        intervals = sorted(
+            [
+                (
+                    datetime.combine(
+                        target_date,
+                        availability.start_time,
+                    ),
+                    datetime.combine(
+                        target_date,
+                        availability.end_time,
+                    ),
+                )
+                for availability in availabilities
+            ],
+            key=lambda interval: interval[0],
         )
 
-        blocks = []
+        merged_intervals = []
 
-        for current, next_availability in zip(
-            availabilities,
-            availabilities[1:],
-        ):
-            if (
-                next_availability.start_time
-                <= current.end_time
-            ):
+        for start, end in intervals:
+
+            if not merged_intervals:
+                merged_intervals.append((start, end))
                 continue
+
+            previous_start, previous_end = (
+                merged_intervals[-1]
+            )
+
+            if start <= previous_end:
+
+                merged_intervals[-1] = (
+                    previous_start,
+                    max(previous_end, end),
+                )
+
+            else:
+                merged_intervals.append((start, end))
+
+        first_start = merged_intervals[0][0]
+        last_end = merged_intervals[-1][1]
+
+        day_start = first_start.replace(
+            minute=0,
+            second=0,
+            microsecond=0,
+        )
+
+        day_end = last_end.replace(
+            minute=0,
+            second=0,
+            microsecond=0,
+        )
+
+        if last_end > day_end:
+            day_end += timedelta(hours=1)
+
+        blocks: list[TimeBlock] = []
+
+        def add_unavailable_block(
+            start: datetime,
+            end: datetime,
+        ) -> None:
+
+            if start >= end:
+                return
 
             blocks.append(
                 TimeBlock(
-                    start_time=datetime.combine(
-                        target_date,
-                        current.end_time,
-                    ),
-                    end_time=datetime.combine(
-                        target_date,
-                        next_availability.start_time,
-                    ),
+                    start_time=start,
+                    end_time=end,
                     title="No disponible",
                     block_type=BlockType.BREAK,
                 )
             )
+
+        add_unavailable_block(
+            day_start,
+            first_start,
+        )
+
+        for current, following in zip(
+            merged_intervals,
+            merged_intervals[1:],
+        ):
+
+            add_unavailable_block(
+                current[1],
+                following[0],
+            )
+
+        add_unavailable_block(
+            last_end,
+            day_end,
+        )
 
         return blocks

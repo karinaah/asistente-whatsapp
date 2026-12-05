@@ -506,13 +506,17 @@ class PlannerService:
                 preceding_break = None
                 break
 
+            effective_break_minutes = break_minutes
+
+            if block.block_type == BlockType.BREAK:
+                effective_break_minutes = 0
+
             slot_start = block.end_time + timedelta(
-                minutes=break_minutes
+                minutes=effective_break_minutes
             )
 
-
             if (
-                break_minutes > 0
+                effective_break_minutes > 0
                 and block.block_type != BlockType.TASK
             ):
                 preceding_break = TimeBlock(
