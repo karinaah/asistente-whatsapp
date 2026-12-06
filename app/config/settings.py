@@ -26,6 +26,11 @@ class Settings:
     @property
     def cookie_secure(self) -> bool:
         return self.environment.strip().lower() != "development"
+    login_client_ip_source: str = os.getenv(
+        "AURA_LOGIN_CLIENT_IP_SOURCE",
+        "direct",
+    ).strip().lower()
+
     login_rate_limit_enabled: bool = (
         os.getenv(
             "AURA_LOGIN_RATE_LIMIT_ENABLED",

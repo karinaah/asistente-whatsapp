@@ -54,6 +54,11 @@ def production_client(monkeypatch):
             "public_origin",
             "https://testserver",
         )
+        monkeypatch.setattr(
+            settings,
+            "login_client_ip_source",
+            "cloudflare",
+        )
         production_app = importlib.reload(main_module).app
 
         production_app.dependency_overrides[get_db] = (
@@ -65,6 +70,7 @@ def production_client(monkeypatch):
             base_url="https://testserver",
             headers={
                 "Origin": "https://testserver",
+                "CF-Connecting-IP": "203.0.113.10",
             },
         ) as client:
             yield client
@@ -550,3 +556,189 @@ def test_production_web_logout_blocks_invalid_origin(
     ) == token
 
     assert production_client.get("/web").status_code == 200
+
+@pytest.mark.parametrize(
+    "path, payload_type",
+    [
+        ("/auth/login", "json"),
+        ("/auth/login/form", "data"),
+    ],
+)
+def test_production_rate_limit_ignores_spoofed_ip(
+    production_client,
+    monkeypatch,
+    path,
+    payload_type,
+):
+
+    monkeypatch.setattr(
+        settings, "login_rate_limit_enabled", True
+    )
+    monkeypatch.setattr(
+        settings, "login_max_attempts", 5
+    )
+    monkeypatch.setattr(
+        settings, "login_ip_max_attempts", 30
+    )
+    monkeypatch.setattr(
+        settings, "login_window_minutes", 15
+    )
+    monkeypatch.setattr(
+        settings, "login_block_minutes", 15
+    )
+
+    payload = {
+        "email": "private@example.com",
+        "password": "incorrect-password",
+    }
+
+    for attempt in range(1, 6):
+
+        response = production_client.post(
+            path,
+            headers={
+                "X-Forwarded-For": f"192.0.2.{attempt}",
+            },
+            **{payload_type: payload},
+            follow_redirects=False,
+        )
+
+        assert response.status_code == 401
+
+    response = production_client.post(
+        path,
+        headers={
+            "X-Forwarded-For": "192.0.2.100",
+        },
+        **{payload_type: payload},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 429
+    assert int(response.headers["retry-after"]) > 0
+
+@pytest.mark.parametrize(
+    "path, payload_type",
+    [
+        ("/auth/login", "json"),
+        ("/auth/login/form", "data"),
+    ],
+)
+def test_production_login_rejects_missing_client_ip(
+    production_client,
+    path,
+    payload_type,
+):
+
+    production_client.headers.pop(
+        "cf-connecting-ip", None
+    )
+
+    payload = {
+        "email": "private@example.com",
+        "password": "SecurePassword123!",
+    }
+
+    response = production_client.post(
+        path,
+        headers={
+            "X-Forwarded-For": "192.0.2.123",
+        },
+        **{payload_type: payload},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 403
+
+    assert production_client.cookies.get(
+        "aura_auth_token"
+    ) is None
+
+@pytest.mark.parametrize(
+    "invalid_ip",
+    [
+        "",
+        "invalid-ip",
+        "192.0.2.1,192.0.2.2",
+    ],
+)
+def test_production_login_rejects_invalid_client_ip(
+    production_client,
+    invalid_ip,
+):
+
+    response = production_client.post(
+        "/auth/login/form",
+        headers={
+            "CF-Connecting-IP": invalid_ip,
+        },
+        data={
+            "email": "private@example.com",
+            "password": "SecurePassword123!",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 403
+
+    assert production_client.cookies.get(
+        "aura_auth_token"
+    ) is None
+
+def test_production_rate_limit_isolates_client_ips(
+    production_client,
+    monkeypatch,
+):
+
+    monkeypatch.setattr(
+        settings, "login_rate_limit_enabled", True
+    )
+    monkeypatch.setattr(
+        settings, "login_max_attempts", 5
+    )
+    monkeypatch.setattr(
+        settings, "login_ip_max_attempts", 30
+    )
+    monkeypatch.setattr(
+        settings, "login_window_minutes", 15
+    )
+    monkeypatch.setattr(
+        settings, "login_block_minutes", 15
+    )
+
+    payload = {
+        "email": "private@example.com",
+        "password": "incorrect-password",
+    }
+
+    for _ in range(5):
+
+        response = production_client.post(
+            "/auth/login",
+            json=payload,
+            headers={
+                "CF-Connecting-IP": "203.0.113.10",
+            },
+        )
+
+        assert response.status_code == 401
+
+    blocked_response = production_client.post(
+        "/auth/login",
+        json=payload,
+        headers={
+            "CF-Connecting-IP": "203.0.113.10",
+        },
+    )
+
+    assert blocked_response.status_code == 429
+
+    other_client_response = production_client.post(
+        "/auth/login",
+        json=payload,
+        headers={
+            "CF-Connecting-IP": "203.0.113.20",
+        },
+    )
+
+    assert other_client_response.status_code == 401

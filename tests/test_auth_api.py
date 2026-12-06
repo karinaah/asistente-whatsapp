@@ -352,7 +352,11 @@ def test_login_cookie_secure_by_environment(monkeypatch):
             "environment",
             environment,
         )
-
+        monkeypatch.setattr(
+            settings,
+            "login_client_ip_source",
+            "cloudflare" if environment == "production" else "direct",
+        )
         with (
             patch("app.api.auth.UserService") as user_service_class,
             patch("app.api.auth.AuthSessionService") as session_service_class,
@@ -374,6 +378,7 @@ def test_login_cookie_secure_by_environment(monkeypatch):
                 },
                 headers={
                     "Origin": "https://testserver",
+                    "CF-Connecting-IP": "203.0.113.10",
                 },
                 follow_redirects=False,
             )
