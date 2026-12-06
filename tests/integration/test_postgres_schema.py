@@ -35,6 +35,7 @@ def test_postgres_schema_and_alembic():
                 "conversation_messages",
                 "daily_plans",
                 "human_states",
+                "login_attempts",
                 "notifications",
                 "proactive_follow_ups",
                 "recommendation_history",

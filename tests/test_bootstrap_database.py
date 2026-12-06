@@ -68,7 +68,7 @@ def test_bootstrap_rejects_wrong_postgres_driver():
 
 
 def test_registry_creates_complete_sqlite_schema(tmp_path):
-    """El registro debe permitir crear las 15 tablas de AURA."""
+    """El registro debe permitir crear las 16 tablas de AURA."""
 
     from sqlalchemy import create_engine, inspect
 
@@ -87,10 +87,11 @@ def test_registry_creates_complete_sqlite_schema(tmp_path):
         actual_tables = set(inspector.get_table_names())
         expected_tables = set(Base.metadata.tables.keys())
 
-        assert len(expected_tables) == 15
+        assert len(expected_tables) == 16
         assert actual_tables == expected_tables
         assert "auth_sessions" in actual_tables
         assert "users" in actual_tables
+        assert "login_attempts" in actual_tables
 
     finally:
         engine.dispose()
@@ -153,8 +154,8 @@ def test_registry_creates_columns_and_foreign_keys(tmp_path):
 
 
 
-def test_create_database_schema_creates_15_tables(tmp_path):
-    """El bootstrap debe crear las 15 tablas en una SQLite nueva."""
+def test_create_database_schema_creates_16_tables(tmp_path):
+    """El bootstrap debe crear las 16 tablas en una SQLite nueva."""
 
     from sqlalchemy import create_engine, inspect
 
@@ -172,9 +173,11 @@ def test_create_database_schema_creates_15_tables(tmp_path):
     try:
         tables = set(inspect(engine).get_table_names())
 
-        assert len(tables) == 15
+        assert len(tables) == 16
         assert "users" in tables
         assert "auth_sessions" in tables
+        assert "login_attempts" in tables
+
     finally:
         engine.dispose()
 
@@ -274,8 +277,9 @@ def test_stamp_database_revision_uses_explicit_connection(tmp_path):
         with engine.connect() as connection:
             tables = set(inspect(connection).get_table_names())
 
-            assert len(tables) == 16
+            assert len(tables) == 17
             assert "alembic_version" in tables
+            assert "login_attempts" in tables
 
             revision = connection.execute(
                 text("SELECT version_num FROM alembic_version")
@@ -306,9 +310,10 @@ def test_bootstrap_sqlite_database_complete(tmp_path):
         with engine.connect() as connection:
             tables = set(inspect(connection).get_table_names())
 
-            assert len(tables) == 16
+            assert len(tables) == 17
             assert "users" in tables
             assert "auth_sessions" in tables
+            assert "login_attempts" in tables
             assert "alembic_version" in tables
 
             revision = connection.execute(

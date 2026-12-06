@@ -1,5 +1,7 @@
 from unittest.mock import patch
 
+import pytest
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -7,6 +9,16 @@ from app.models.user_db import UserDB
 from app.config.settings import settings
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def disable_rate_limit_for_unit_tests(monkeypatch):
+
+    monkeypatch.setattr(
+        settings,
+        "login_rate_limit_enabled",
+        False,
+    )
 
 
 def test_register_success():

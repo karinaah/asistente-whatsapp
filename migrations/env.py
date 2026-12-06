@@ -14,6 +14,7 @@ from app.models import (
     conversation_message_db,
     daily_plan_db,
     human_state_db,
+    login_attempt_db,
     notification_db,
     proactive_follow_up_db,
     recommendation_history_db,

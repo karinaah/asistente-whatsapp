@@ -9,8 +9,22 @@ from app.services.task_service import TaskService
 from app.services.user_service import UserService
 from app.models.conversation_message_db import ConversationMessageDB
 from app.models.task import TaskStatus
+import pytest
+
+from app.config.settings import settings
+
 client = TestClient(app)
 user_service = UserService()
+
+@pytest.fixture(autouse=True)
+def disable_login_rate_limit_for_web_tests(monkeypatch):
+    """Aislar las pruebas funcionales web del rate limiting."""
+
+    monkeypatch.setattr(
+        settings,
+        "login_rate_limit_enabled",
+        False,
+    )
 
 def login_test_user():
     from uuid import uuid4

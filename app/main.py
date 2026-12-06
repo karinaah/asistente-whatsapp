@@ -33,6 +33,11 @@ from app.api.assistant_chat import (
 )
 from app.config.csrf import csrf_protection
 from app.web.routes import router as web_router
+import asyncio
+
+from app.services.login_maintenance_service import (
+    LoginMaintenanceService,
+)
 configure_logging()
 
 
@@ -54,12 +59,57 @@ app.mount(
 )
 
 @app.on_event("startup")
-def on_startup() -> None:
+async def on_startup() -> None:
+
     logger.info(
         "Iniciando %s versión %s",
         settings.app_name,
         settings.app_version,
     )
+
+    app.state.login_maintenance_task = None
+
+    if (
+        settings.is_production
+        and settings.login_rate_limit_enabled
+        and settings.login_cleanup_enabled
+    ):
+
+        stop_event = asyncio.Event()
+
+        app.state.login_maintenance_stop_event = (
+            stop_event
+        )
+
+        maintenance_service = (
+            LoginMaintenanceService()
+        )
+
+        app.state.login_maintenance_task = (
+            asyncio.create_task(
+                maintenance_service.run_periodically(
+                    stop_event=stop_event,
+                )
+            )
+        )
+
+
+@app.on_event("shutdown")
+async def on_shutdown() -> None:
+
+    task = getattr(
+        app.state,
+        "login_maintenance_task",
+        None,
+    )
+
+    if task is not None:
+
+        app.state.login_maintenance_stop_event.set()
+
+        await task
+
+        app.state.login_maintenance_task = None
 
 
 @app.get("/")

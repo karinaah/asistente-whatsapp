@@ -100,7 +100,7 @@ def create_database_schema(database_url: str) -> None:
 
     expected_tables = set(Base.metadata.tables.keys())
 
-    if len(expected_tables) != 15:
+    if len(expected_tables) != 16:
         raise RuntimeError(
             "El registro de modelos de AURA está incompleto."
         )
@@ -157,7 +157,7 @@ def bootstrap_sqlite_database(database_url: str) -> None:
     try:
         expected_tables = set(Base.metadata.tables.keys())
 
-        if len(expected_tables) != 15:
+        if len(expected_tables) != 16:
             raise RuntimeError(
                 "El registro de modelos de AURA está incompleto."
             )

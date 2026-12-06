@@ -5,6 +5,7 @@ from app.models.conversation_context_db import ConversationContextDB
 from app.models.conversation_message_db import ConversationMessageDB
 from app.models.daily_plan_db import DailyPlanDB
 from app.models.human_state_db import HumanStateDB
+from app.models.login_attempt_db import LoginAttemptDB
 from app.models.notification_db import NotificationDB
 from app.models.proactive_follow_up_db import ProactiveFollowUpDB
 from app.models.recommendation_history_db import RecommendationHistoryDB

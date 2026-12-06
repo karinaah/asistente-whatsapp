@@ -26,6 +26,48 @@ class Settings:
     @property
     def cookie_secure(self) -> bool:
         return self.environment.strip().lower() != "development"
+    login_rate_limit_enabled: bool = (
+        os.getenv(
+            "AURA_LOGIN_RATE_LIMIT_ENABLED",
+            "true",
+        ).lower() == "true"
+    )
+
+    login_max_attempts: int = int(
+        os.getenv("AURA_LOGIN_MAX_ATTEMPTS", "5")
+    )
+
+    login_ip_max_attempts: int = int(
+        os.getenv("AURA_LOGIN_IP_MAX_ATTEMPTS", "30")
+    )
+
+    login_window_minutes: int = int(
+        os.getenv("AURA_LOGIN_WINDOW_MINUTES", "15")
+    )
+
+    login_block_minutes: int = int(
+        os.getenv("AURA_LOGIN_BLOCK_MINUTES", "15")
+    )
+    login_cleanup_enabled: bool = (
+        os.getenv(
+            "AURA_LOGIN_CLEANUP_ENABLED",
+            "true",
+        ).lower() == "true"
+    )
+
+    login_cleanup_interval_minutes: int = int(
+        os.getenv(
+            "AURA_LOGIN_CLEANUP_INTERVAL_MINUTES",
+            "60",
+        )
+    )
+
+    login_retention_hours: int = int(
+        os.getenv(
+            "AURA_LOGIN_RETENTION_HOURS",
+            "24",
+        )
+    )
 
     USE_MOCK_AI: bool = (
         os.getenv("USE_MOCK_AI", "true").lower() == "true"

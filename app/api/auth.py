@@ -1,24 +1,43 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
+from fastapi import (
+    APIRouter,
+    Depends,
+    Form,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
+from fastapi.responses import RedirectResponse
+from fastapi.templating import Jinja2Templates
+
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.config.dependencies import get_db
-from app.services.user_service import UserService
-from fastapi import Response
-from app.services.auth_session_service import AuthSessionService
 from app.config.auth_dependencies import AUTH_COOKIE_NAME
-from fastapi import Request
-from fastapi.templating import Jinja2Templates
-from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, status
-from fastapi.responses import RedirectResponse
+from app.config.dependencies import get_db
 from app.config.settings import settings
 
+from app.services.auth_session_service import AuthSessionService
+from app.services.login_rate_limit_service import LoginRateLimitService
+from app.services.user_service import UserService
 router = APIRouter(
     prefix="/auth",
     tags=["Authentication"],
 )
 templates = Jinja2Templates(directory="app/templates")
 
+LOGIN_RATE_LIMIT_MESSAGE = (
+    "Demasiados intentos de inicio de sesión. "
+    "Inténtalo nuevamente más tarde."
+)
+
+
+def get_login_client_ip(request: Request) -> str:
+
+    if request.client is None:
+        return "unknown"
+
+    return request.client.host
 
 def require_public_registration() -> None:
     if not settings.public_registration_enabled:
@@ -118,8 +137,31 @@ def register(
 def login(
     request: LoginRequest,
     response: Response,
+    http_request: Request,
     db: Session = Depends(get_db),
 ):
+    rate_limit_service = LoginRateLimitService()
+
+    client_ip = get_login_client_ip(http_request)
+
+    reservation = rate_limit_service.reserve_attempt(
+        db=db,
+        email=request.email,
+        client_ip=client_ip,
+    )
+
+    if not reservation.allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=LOGIN_RATE_LIMIT_MESSAGE,
+            headers={
+                "Retry-After": str(
+                    reservation.retry_after
+                ),
+                "Cache-Control": "no-store",
+            },
+        )
+
     user_service = UserService()
 
     user = user_service.authenticate_user(
@@ -133,6 +175,13 @@ def login(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Correo o contraseña incorrectos",
         )
+
+    rate_limit_service.reset_account(
+        db=db,
+        email=request.email,
+        client_ip=client_ip,
+        reservation=reservation,
+    )
 
     session_service = AuthSessionService()
 
@@ -220,6 +269,35 @@ def login_form(
     password: str = Form(...),
     db: Session = Depends(get_db),
 ):
+    rate_limit_service = LoginRateLimitService()
+
+    client_ip = get_login_client_ip(request)
+
+    reservation = rate_limit_service.reserve_attempt(
+        db=db,
+        email=email,
+        client_ip=client_ip,
+    )
+
+    if not reservation.allowed:
+        return templates.TemplateResponse(
+            request=request,
+            name="login.html",
+            context={
+                "error": LOGIN_RATE_LIMIT_MESSAGE,
+                "public_registration_enabled": (
+                    settings.public_registration_enabled
+                ),
+            },
+            status_code=429,
+            headers={
+                "Retry-After": str(
+                    reservation.retry_after
+                ),
+                "Cache-Control": "no-store",
+            },
+        )
+
     user = UserService().authenticate_user(
         db=db,
         email=email,
@@ -232,10 +310,19 @@ def login_form(
             name="login.html",
             context={
                 "error": "Correo o contraseña incorrectos",
-                "public_registration_enabled": settings.public_registration_enabled,
+                "public_registration_enabled": (
+                    settings.public_registration_enabled
+                ),
             },
             status_code=401,
         )
+
+    rate_limit_service.reset_account(
+        db=db,
+        email=email,
+        client_ip=client_ip,
+        reservation=reservation,
+    )
 
     session_service = AuthSessionService()
 
@@ -260,7 +347,6 @@ def login_form(
     )
 
     return response
-
 @router.post(
     "/register/form",
     dependencies=[Depends(require_public_registration)],
