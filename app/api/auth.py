@@ -1,3 +1,4 @@
+import logging
 from fastapi import (
     APIRouter,
     Depends,
@@ -25,6 +26,7 @@ router = APIRouter(
     tags=["Authentication"],
 )
 templates = Jinja2Templates(directory="app/templates")
+logger = logging.getLogger(__name__)
 
 LOGIN_RATE_LIMIT_MESSAGE = (
     "Demasiados intentos de inicio de sesión. "
@@ -69,12 +71,33 @@ class LoginResponse(BaseModel):
 
 @router.get("/login")
 def login_page(request: Request):
+
+    probe = request.query_params.get("probe")
+
+    if settings.is_production and probe in {
+        "proxy-baseline",
+        "proxy-forwarded",
+        "proxy-cloudflare",
+        "proxy-mobile",
+    }:
+        logger.info(
+            "PROXY_DIAGNOSTIC | probe=%s | client=%r | "
+            "xff=%r | cf_ip=%r | true_ip=%r",
+            probe,
+            request.client.host if request.client else None,
+            request.headers.getlist("x-forwarded-for"),
+            request.headers.getlist("cf-connecting-ip"),
+            request.headers.getlist("true-client-ip"),
+        )
+
     return templates.TemplateResponse(
         request=request,
         name="login.html",
         context={
             "error": None,
-            "public_registration_enabled": settings.public_registration_enabled,
+            "public_registration_enabled": (
+                settings.public_registration_enabled
+            ),
         },
     )
 
