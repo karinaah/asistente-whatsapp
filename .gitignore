@@ -47,3 +47,16 @@ google_token.json
 # Local Backups
 *.backup
 *.damaged
+
+# PostgreSQL backups and sensitive files
+*.dump
+*.dump.sha256
+*.sql.gz
+*.pgpass
+.pgpass
+backups/
+
+# Encrypted database backups
+*.dump.gpg
+*.tar.gpg
+*.tar.gz.gpg
