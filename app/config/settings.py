@@ -79,6 +79,41 @@ class Settings:
     )
 
     OPENAI_API_KEY: str | None = os.getenv("OPENAI_API_KEY")
+        # LLM configuration
 
+    AURA_LLM_PROVIDER: str = os.getenv(
+        "AURA_LLM_PROVIDER",
+        "mock",
+    ).strip().lower()
+
+    AURA_LLM_MODEL: str = os.getenv(
+        "AURA_LLM_MODEL",
+        "openai/gpt-oss-120b",
+    ).strip()
+
+    AURA_LLM_TIMEOUT_SECONDS: float = float(
+        os.getenv(
+            "AURA_LLM_TIMEOUT_SECONDS",
+            "30",
+        )
+    )
+
+    AURA_LLM_MAX_OUTPUT_TOKENS: int = int(
+        os.getenv(
+            "AURA_LLM_MAX_OUTPUT_TOKENS",
+            "1024",
+        )
+    )
+
+    AURA_LLM_MAX_HISTORY_MESSAGES: int = int(
+        os.getenv(
+            "AURA_LLM_MAX_HISTORY_MESSAGES",
+            "10",
+        )
+    )
+
+    GROQ_API_KEY: str | None = os.getenv(
+        "GROQ_API_KEY"
+    )
 
 settings = Settings()

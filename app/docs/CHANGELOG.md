@@ -308,3 +308,36 @@ Fecha: Agosto 2026
 - Cobertura de Decision Engine.
 - Cobertura de Learning Engine.
 - Cobertura de Adaptive Profile.
+
+
+## Integración LLM - Paso 206
+
+### Added
+
+- Contrato independiente LLMService.
+- Modelos Pydantic para solicitudes, mensajes,
+  respuestas y métricas de consumo.
+- Integración con Groq mediante OpenAI SDK.
+- Proveedor MockLLMService para pruebas locales.
+- Fábrica configurable de proveedores LLM.
+- Manejo diferenciado de errores de autenticación,
+  conectividad, timeout, cuota y respuestas inválidas.
+- Configuración de límites de tokens y timeout.
+- 28 nuevas pruebas unitarias.
+
+### Security
+
+- Proveedor Mock habilitado por defecto.
+- API Key mediante variables de entorno.
+- Reintentos automáticos deshabilitados.
+- Pruebas automatizadas aisladas del proveedor externo.
+- Validaciones reales realizadas con datos ficticios.
+- Zero Data Retention habilitado en la cuenta Groq.
+
+### Pending
+
+- Integración con AssistantChatService.
+- Recuperación limitada del historial conversacional.
+- Control acumulado de consumo y cuotas.
+- Interpretación de intenciones mediante LLM.
+- Registro y ejecución segura de herramientas.
