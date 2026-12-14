@@ -116,4 +116,10 @@ class Settings:
         "GROQ_API_KEY"
     )
 
+    AURA_LLM_EXTERNAL_DATA_ENABLED: bool = (
+        os.getenv(
+            "AURA_LLM_EXTERNAL_DATA_ENABLED",
+            "false",
+        ).strip().lower() == "true"
+    )
 settings = Settings()

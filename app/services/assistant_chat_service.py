@@ -47,6 +47,11 @@ from app.services.temporal_parser import TemporalParser
 from app.services.replanning_service import ReplanningService
 import re
 from app.services.daily_plan_service import DailyPlanService
+from app.config.settings import settings
+from app.services.llm_conversation_service import (
+    LLMConversationService,
+)
+
 
 class AssistantChatService:
     def __init__(self) -> None:
@@ -93,6 +98,10 @@ class AssistantChatService:
                 task_repository=TaskRepository(),
             )
         )
+        self.llm_conversation_service = (
+            LLMConversationService()
+        )
+
     def chat(
         self,
         db: Session,
@@ -171,6 +180,14 @@ class AssistantChatService:
                 db=db,
                 request=request,
             )
+
+        if settings.AURA_LLM_PROVIDER != "mock":
+
+            if request.user_id is not None:
+                return self.llm_conversation_service.chat(
+                    db=db,
+                    request=request,
+                )
 
         return AssistantChatResponse(
             answer="No entendí tu solicitud."

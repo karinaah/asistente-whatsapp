@@ -1,4 +1,3 @@
-
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -9,8 +8,8 @@ from app.models.assistant_chat import (
     AssistantChatRequest,
     AssistantChatResponse,
 )
-from app.services.assistant_chat_service import (
-    AssistantChatService,
+from app.services.conversation_workflow_service import (
+    ConversationWorkflowService,
 )
 
 
@@ -19,7 +18,7 @@ router = APIRouter(
     tags=["Assistant"],
 )
 
-assistant_chat_service = AssistantChatService()
+conversation_workflow_service = ConversationWorkflowService()
 
 
 @router.post(
@@ -38,7 +37,7 @@ def chat(
         }
     )
 
-    return assistant_chat_service.chat(
+    return conversation_workflow_service.chat(
         db=db,
         request=authenticated_request,
     )

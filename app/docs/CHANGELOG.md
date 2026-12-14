@@ -341,3 +341,40 @@ Fecha: Agosto 2026
 - Control acumulado de consumo y cuotas.
 - Interpretación de intenciones mediante LLM.
 - Registro y ejecución segura de herramientas.
+
+## Paso 207.A-B - Memoria e inteligencia conversacional
+
+### Added
+- ConversationHistoryService for scoped recent conversation history.
+- ConversationWorkflowService for centralized chat orchestration.
+- Atomic persistence of user and assistant message exchanges.
+- AssistantPromptService for assistant identity and capabilities.
+- LLMConversationService for contextual response generation.
+- Explicit external LLM data processing configuration.
+- Sanitized handling of LLM provider errors.
+
+### Changed
+- Unified conversation persistence across API and web routes.
+- Integrated LLM responses for unrecognized conversational intents.
+- Preserved existing rule-based business workflows.
+
+### Security
+- Conversation history isolated by authenticated user and session.
+- External LLM data processing disabled by default.
+- Bounded conversation history and user message length.
+- Real provider validation performed with synthetic data only.
+
+### Validation
+- 786 tests passed, 8 skipped.
+- Groq conversational smoke test: 5 successful requests.
+- 10 conversation messages persisted.
+- 4431 total tokens consumed.
+- Average LLM latency: 1.02 seconds.
+- Successful recall of synthetic name, availability and preferences.
+
+### Pending
+- Semantic intent routing.
+- Tool registry and controlled tool execution.
+- Cumulative token and request budgets.
+- Per-user external data consent.
+- Long-term memory and concurrent conversation handling.

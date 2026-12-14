@@ -20,7 +20,9 @@ from app.models.schedule import PlanningFromDBRequest
 from app.services.task_service import TaskService
 from app.models.task import Task, TaskUpdate
 from app.models.assistant_chat import AssistantChatRequest
-from app.services.assistant_chat_service import AssistantChatService
+from app.services.conversation_workflow_service import (
+    ConversationWorkflowService,
+)
 from app.services.notification_service import NotificationService
 from app.services.routine_service import RoutineService
 from app.models.routine import Routine, Weekday
@@ -40,7 +42,7 @@ from app.models.user_db import UserDB
 router = APIRouter()
 
 templates = Jinja2Templates(directory="app/templates")
-assistant_chat_service = AssistantChatService()
+conversation_workflow_service = ConversationWorkflowService()
 notification_service = NotificationService()
 routine_service = RoutineService()
 recurring_availability_service = (
@@ -494,6 +496,7 @@ def chat_message(
     db: Session = Depends(get_db),
     current_user: UserDB = Depends(get_current_user),
 ):
+
     session_id = request.cookies.get(
         "aura_session_id",
     )
@@ -507,25 +510,9 @@ def chat_message(
         user_id=current_user.id,
     )
 
-    conversation_message_repository.add(
-        db=db,
-        session_id=session_id,
-        user_id=current_user.id,
-        role="user",
-        content=message,
-    )
-
-    response = assistant_chat_service.chat(
+    conversation_workflow_service.chat(
         db=db,
         request=chat_request,
-    )
-
-    conversation_message_repository.add(
-        db=db,
-        session_id=session_id,
-        user_id=current_user.id,
-        role="assistant",
-        content=response.answer,
     )
 
     redirect_response = RedirectResponse(
