@@ -60,3 +60,6 @@ backups/
 *.dump.gpg
 *.tar.gpg
 *.tar.gz.gpg
+
+# Local LLM evaluation results
+evaluations/results/

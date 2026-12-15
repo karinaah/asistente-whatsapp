@@ -51,7 +51,16 @@ from app.config.settings import settings
 from app.services.llm_conversation_service import (
     LLMConversationService,
 )
+from app.models.semantic_intent import SemanticIntent
 
+from app.services.semantic_intent_service import (
+    SemanticIntentService,
+)
+
+from app.exceptions.ai_exceptions import (
+    LLMConfigurationError,
+    LLMServiceError,
+)
 
 class AssistantChatService:
     def __init__(self) -> None:
@@ -101,12 +110,22 @@ class AssistantChatService:
         self.llm_conversation_service = (
             LLMConversationService()
         )
+        self.semantic_intent_service = (
+            SemanticIntentService()
+        )
 
     def chat(
         self,
         db: Session,
         request: AssistantChatRequest,
     ) -> AssistantChatResponse:
+        if settings.AURA_LLM_PROVIDER.strip().lower() != "mock":
+
+            return self._handle_semantic_chat(
+                db=db,
+                request=request,
+            )
+
         context = (
             self.conversation_memory_service
             .get_context(
@@ -121,7 +140,7 @@ class AssistantChatService:
             return self._handle_remaining_minutes_follow_up(
                 db=db,
                 request=request,
-            )        
+            )
 
         intent = self.intent_detector.detect(
             request.message
@@ -169,7 +188,7 @@ class AssistantChatService:
                 db=db,
                 request=request,
             )
-        
+
         if intent == AssistantIntent.follow_up:
             return self._handle_follow_up(
                 db=db,
@@ -181,19 +200,136 @@ class AssistantChatService:
                 request=request,
             )
 
-        if settings.AURA_LLM_PROVIDER != "mock":
-
-            if request.user_id is not None:
-                return self.llm_conversation_service.chat(
-                    db=db,
-                    request=request,
-                )
 
         return AssistantChatResponse(
             answer="No entendí tu solicitud."
         )
 
-    
+    def _handle_semantic_chat(
+        self,
+        db: Session,
+        request: AssistantChatRequest,
+    ) -> AssistantChatResponse:
+
+        if request.user_id is None or request.user_id <= 0:
+            return AssistantChatResponse(
+                answer="Se requiere un usuario autenticado."
+            )
+
+        if not request.session_id.strip():
+            return AssistantChatResponse(
+                answer="La sesion no es valida."
+            )
+
+        if not settings.AURA_LLM_EXTERNAL_DATA_ENABLED:
+            return AssistantChatResponse(
+                answer=(
+                    "El procesamiento mediante un modelo "
+                    "externo no está habilitado."
+                )
+            )
+
+        if not request.message.strip():
+            return AssistantChatResponse(
+                answer="¿En qué puedo ayudarte?"
+            )
+
+        if len(request.message.strip()) > 4000:
+            return AssistantChatResponse(
+                answer=(
+                    "Tu mensaje es demasiado extenso. "
+                    "¿Podrías dividirlo en partes?"
+                )
+            )
+
+        context = (
+            self.conversation_memory_service.get_context(
+                db=db,
+                session_id=request.session_id,
+                user_id=request.user_id,
+            )
+        )
+
+        try:
+            result = self.semantic_intent_service.classify(
+                db=db,
+                request=request,
+                awaiting_remaining_minutes=(
+                    context.awaiting_remaining_minutes
+                ),
+            )
+
+        except LLMConfigurationError:
+            return AssistantChatResponse(
+                answer=(
+                    "El servicio inteligente todavía "
+                    "no está configurado correctamente."
+                )
+            )
+
+        except LLMServiceError:
+            return AssistantChatResponse(
+                answer=(
+                    "No pude interpretar tu solicitud. "
+                    "Inténtalo nuevamente. "
+                    "No ejecuté ninguna operación."
+                )
+            )
+
+        intent = result.intent
+
+        if intent == SemanticIntent.conversation:
+            return self.llm_conversation_service.chat(
+                db=db,
+                request=request,
+            )
+
+        if intent == SemanticIntent.clarification:
+            return AssistantChatResponse(
+                answer=(
+                    "¿Podrías aclararme qué te gustaría "
+                    "que hiciera exactamente?"
+                )
+            )
+
+        if intent == SemanticIntent.cancellation:
+
+            if context.awaiting_remaining_minutes:
+
+                return AssistantChatResponse(
+                    answer=(
+                        "Entendí que quieres cancelar "
+                        "la solicitud pendiente. "
+                        "Todavía no tengo habilitada "
+                        "la ejecución inteligente "
+                        "de esta operación."
+                    )
+                )
+
+            return AssistantChatResponse(
+                answer=(
+                    "No tengo ninguna operación "
+                    "pendiente que cancelar."
+                )
+            )
+
+        if intent == SemanticIntent.unsupported:
+            return AssistantChatResponse(
+                answer=(
+                    "Todavía no tengo una herramienta "
+                    "habilitada para realizar esa operación."
+                )
+            )
+
+        return AssistantChatResponse(
+            answer=(
+                "Entendí tu solicitud, pero la ejecución "
+                "inteligente de esta operación todavía "
+                "no está habilitada."
+            )
+        )
+
+
     def _handle_planning(
         self,
         db: Session,
@@ -207,7 +343,7 @@ class AssistantChatService:
             planning_start_time = now.time().replace(
                 second=0,
                 microsecond=0,
-            )        
+            )
         planning_request = PlanningFromDBRequest(
             plan_date=request.plan_date,
             day_start_hour=request.day_start_hour,
@@ -486,7 +622,7 @@ class AssistantChatService:
             day_end_hour=request.day_end_hour,
             break_minutes=request.break_minutes,
             busy_blocks=request.busy_blocks,
-        )        
+        )
 
         result = self.replanning_service.replan(
             db=db,
@@ -983,7 +1119,7 @@ class AssistantChatService:
                 "en tu plan actual."
             )
         )
-    
+
     def _handle_task_creation(
         self,
         db: Session,
@@ -1090,4 +1226,4 @@ class AssistantChatService:
             answer=(
                 f"Creé {len(tasks)} tareas: {titles}."
             )
-        )    
+        )

@@ -378,3 +378,42 @@ Fecha: Agosto 2026
 - Cumulative token and request budgets.
 - Per-user external data consent.
 - Long-term memory and concurrent conversation handling.
+
+## Paso 207.C - Clasificacion semantica y enrutamiento inteligente
+
+### Added
+
+- Provider-independent semantic intent classification with 14 supported intents.
+- Structured semantic intent response validation.
+- Context-aware classification using persistent conversation history.
+- Semantic routing for conversational and operational requests.
+- Synthetic baseline dataset with 60 evaluation cases.
+- Targeted validation dataset with 20 evaluation cases.
+- Evaluation CLI with classification metrics, confusion matrix, latency and token usage.
+- Configurable datasets, token budgets and evaluation resumption.
+- Dataset and prompt integrity verification using SHA-256.
+- Evaluation documentation and security findings.
+
+### Changed
+
+- External LLM mode bypasses legacy keyword-based operational routing.
+- Ambiguous and hypothetical requests are handled conservatively.
+- Pending conversational context no longer automatically intercepts unrelated messages.
+- Semantic cancellation does not modify pending state.
+- Operational execution remains disabled until independent tool authorization is implemented.
+
+### Validation
+
+- Baseline accuracy: 93.33%.
+- Baseline macro F1: 92.49%.
+- Targeted validation accuracy: 90.00%.
+- Targeted validation macro F1: 93.12%.
+- Targeted contextual classification accuracy: 100%.
+- Regression suite: 844 passed, 8 skipped.
+
+### Known limitations
+
+- Prompt injection can produce incorrect operational classifications.
+- Provider rate limits and incomplete usage information can interrupt evaluations.
+- Semantic classification is not sufficient to authorize tool execution.
+- Independent authorization and execution controls are required before enabling operational tools.
